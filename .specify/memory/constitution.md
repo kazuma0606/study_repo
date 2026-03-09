@@ -1,50 +1,135 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: (none) → 1.0.0
+Added sections:
+  - コア原則 (5原則)
+  - 技術スタック制約
+  - 品質ゲート
+  - ガバナンス
+Modified principles: N/A (初回作成)
+Removed sections: N/A
 
-## Core Principles
+Templates requiring updates:
+  - .specify/templates/plan-template.md  ✅ Constitution Check セクションに準拠（更新不要）
+  - .specify/templates/spec-template.md  ✅ 要件・成功基準セクションに準拠（更新不要）
+  - .specify/templates/tasks-template.md ✅ フェーズ構成に準拠（更新不要）
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+Follow-up TODOs:
+  - TODO(RATIFICATION_DATE): 正式な批准日が不明なため、初回実装開始日を記入すること
+-->
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+# BIFL Constitution
+<!-- Bayesian Input Filter Layer プロジェクト憲法 -->
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+## コア原則
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### I. ベイズファースト原則
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+入力検証の根拠は、必ず確率的・統計的モデルに基づかなければならない（MUST）。
+ヒューリスティックなルールや固定閾値のみに依存した判定は禁止する。
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+- VAE（変分オートエンコーダ）を入力層の主コンポーネントとして使用すること（MUST）。
+- 異常スコアとしては **ELBO（Evidence Lower Bound）** を唯一の数学的根拠として採用すること（MUST）。
+- 不確実性は定性的でなく定量的に表現すること（例：ELBOの数値、KLダイバージェンス）（MUST）。
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+**根拠**: 深層ベイズアプローチは多次元画像データの統計的性質を直接モデル化できる唯一の手段であり、
+「データが正常分布に属するもっともらしさ」を数学的に保証するために不可欠である。
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### II. モデル非依存性原則
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+BIFLは後段の推論モデル（CNN・ViT・ResNet等）をブラックボックスとして扱わなければならない（MUST）。
 
-## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+- フィルタの判定ロジックは後段モデルの内部構造・重み・出力に依存してはならない（MUST NOT）。
+- フィルタは「入力データの純粋性」のみを評価し、「タスクの正解予測」は行わないこと（MUST）。
+- 後段モデルの差し替えが、フィルタの再学習なしに可能であること（MUST）。
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+**根拠**: 特定モデルへの結合を排除することで、あらゆる画像分類パイプラインに再利用可能な
+汎用コンポーネントとしての価値を担保する。
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+### III. プロパティテスト駆動開発（PtDD）原則
+
+フィルタの動作仕様はプロパティ（性質）として定義し、Hypothesisによって検証しなければならない（MUST）。
+
+- テストは実装前に作成し、最初に失敗することを確認してから実装に進むこと（MUST）。
+- 必須プロパティ（実装前に全て定義・失敗確認済みであること）:
+  1. **In-Distribution通過性**: クリーンデータ（CIFAR-10 dog/cat）は閾値以上のELBOを維持する。
+  2. **OOD遮断性**: 分布外データ（MNIST等）は閾値を下回るELBOを示す。
+  3. **ノイズ単調性**: ガウスノイズ強度の増加に対しELBOが単調減少する。
+  4. **トリガー感度**: 意図的なピクセル書き込み（バックドアトリガー）を検知できる。
+- 閾値（threshold C）は固定値ではなく、検証データから統計的に導出すること（SHOULD）。
+
+**根拠**: プロパティとして仕様化することで、未知の攻撃パターンへの汎化性を体系的に検証できる。
+個別のユニットテストでは到達できない境界条件を網羅するために不可欠である。
+
+### IV. 形式的安全性原則
+
+ELBO閾値による判定ロジックの数学的妥当性は、Lean4による形式証明で裏付けること（SHOULD）。
+
+- 「クリーンデータ分布と不確実性の関係」はLean4で命題として記述すること（SHOULD）。
+- 形式証明が完了していない場合、該当コンポーネントは「実験的（experimental）」として明示すること（MUST）。
+- 証明の範囲と前提条件はドキュメントに明記すること（MUST）。
+
+**根拠**: 形式証明は安全性要求のある機械学習システムにおける数学的信頼性の最終的な根拠となる。
+「信頼できるAI（Trustworthy ML）」を標榜するプロジェクトとして、論理的裏付けは省略できない。
+
+### V. 観測可能性原則
+
+フィルタの全判定は検査可能・再現可能でなければならない（MUST）。
+
+- 全ての判定結果（ELBO・再構成誤差・KLダイバージェンス・判定結果・処理時間）はSQLiteに永続化すること（MUST）。
+- ログスキーマは `detection_logs` テーブルに準拠し、後方互換性を保って拡張すること（MUST）。
+- ELBOの閾値判定は外部から設定可能（ハードコード禁止）で、変更がログに記録されること（MUST）。
+
+**根拠**: 再現性のない実験は科学的価値がない。また、誤検知・見逃しのデバッグには
+詳細な中間値の記録が不可欠である。
+
+## 技術スタック制約
+
+本プロジェクトで採用する技術スタックは以下に限定する。
+新技術の追加はガバナンスセクションの改定手続きを経ること（MUST）。
+
+| 役割 | 技術 | 制約 |
+|------|------|------|
+| ベイズエンジン | PyTorch + Pyro | VAEとELBO算出の唯一の実装基盤 |
+| ハードウェア | NVIDIA RTX 5070 (CUDA) | GPU最適化コードはCUDA対応を前提とする |
+| プロパティテスト | Hypothesis | フィルタ仕様の検証に限定 |
+| 形式証明 | Lean4 | 数学的命題の証明に限定 |
+| 実験管理 | SQLite | 全検知ログ・実験結果の永続化 |
+| テストデータ | CIFAR-10 / MNIST / SVHN | 正常・異常データの基準セット |
+
+## 品質ゲート
+
+各実装フェーズを完了するには以下の条件を満たすこと（MUST）。
+
+### フェーズ完了ゲート
+
+- **VAE実装完了**: 犬猫画像の再構成品質（ELBO）がMNISTより有意に高いことを確認済みであること。
+- **フィルタ完了**: 4つの必須プロパティが全てパスすること（PtDD原則に基づく）。
+- **ログ完了**: 全判定がSQLiteに記録され、再実行で同一結果が得られること（観測可能性原則）。
+- **形式証明完了**: 少なくとも「In-Distribution通過性」の命題がLean4で証明されること（形式的安全性原則）。
+
+### 実験設計制約
+
+- OODデータセットには必ずMNIST（数字）を含めること（最小要件）（MUST）。
+- クリーンデータには必ずCIFAR-10の `dog` / `cat` クラスを使用すること（MUST）。
+- 実験結果の比較には同一 `run_id` を使用し、混在を防ぐこと（MUST）。
+
+## ガバナンス
+
+### 改定手続き
+
+- 本憲法はバージョン管理（Gitコミット）で管理する。
+- 改定の分類:
+  - **MAJOR**: 原則の削除・再定義、技術スタックの根本変更（廃止等）。
+  - **MINOR**: 新原則の追加、品質ゲートの大幅変更、セクション追加。
+  - **PATCH**: 表現の明確化、誤字修正、ガイダンスの補足。
+- 全PRは本憲法との整合性チェックを経ること（MUST）。
+- `plan.md` の **Constitution Check** セクションにて原則準拠を確認すること（MUST）。
+
+### 優先順位
+
+本憲法は他の全ての実装ガイドラインおよびコーディング規約より優先する。
+憲法に反する実装判断は、Complexity Trackingテーブルに正当化根拠を記載することで例外を認める。
+
+**Version**: 1.0.0 | **Ratified**: TODO(RATIFICATION_DATE): 実装開始日を記入 | **Last Amended**: 2026-03-09
